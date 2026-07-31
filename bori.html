@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>보리 인식표 만들기</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{
+    --bg:#fbf3e3; --ink:#2b2420; --amber:#d98a2b; --amber-dark:#b56e1a;
+    --teal:#1f6f6b; --card:#fffdf8;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    background:var(--bg);color:var(--ink);padding:24px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+
+  .hero{text-align:center;margin-bottom:28px;}
+  .hero .paw{font-size:34px;}
+  .hero h1{font-size:26px;margin:8px 0 6px;}
+  .hero h1 b{color:var(--amber-dark);}
+  .hero p{color:#6b5f52;font-size:14px;margin:0;}
+
+  .panel{background:var(--card);border:1px solid #e6d8bf;border-radius:20px;
+    padding:26px 28px;margin-bottom:24px;box-shadow:0 4px 18px rgba(80,60,20,.06);}
+  .panel h2{font-size:15px;margin:0 0 18px;display:flex;align-items:center;gap:8px;}
+  .panel h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);}
+
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-weight:700;font-size:13.5px;margin-bottom:6px;color:#4a4038;}
+  .field .hint{font-weight:400;color:#9c8e7d;font-size:12px;margin-left:4px;}
+  .field input, .field textarea{
+    width:100%;border:1.5px solid #e0d3ba;border-radius:10px;padding:11px 13px;
+    font-size:14.5px;font-family:inherit;background:#fff;
+  }
+  .field input:focus, .field textarea:focus{outline:none;border-color:var(--amber);}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+
+  .genbtn{
+    width:100%;background:var(--amber);color:#fff;border:none;border-radius:12px;
+    padding:15px;font-size:15.5px;font-weight:800;cursor:pointer;margin-top:4px;
+  }
+  .genbtn:hover{background:var(--amber-dark);}
+
+  /* ---- tag preview ---- */
+  #tagOut{display:none;}
+  .tag-stage{display:flex;justify-content:center;padding:20px 0 6px;}
+  .tag{
+    position:relative;width:320px;background:linear-gradient(160deg,#f6c65a,#d98a2b);
+    border-radius:26px;padding:26px 22px 22px;color:#3a2a10;
+    box-shadow:0 10px 26px rgba(150,100,20,.28);
+  }
+  .tag .ring{
+    position:absolute;top:-14px;left:50%;transform:translateX(-50%);
+    width:34px;height:34px;border:6px solid #7a5a1f;border-radius:50%;background:transparent;
+  }
+  .tag .paw-bg{position:absolute;right:14px;top:14px;font-size:40px;opacity:.18;}
+  .tag .name{font-size:26px;font-weight:900;margin:6px 0 2px;}
+  .tag .sub{font-size:12.5px;font-weight:700;opacity:.8;margin-bottom:14px;}
+  .tag .line{display:flex;gap:8px;font-size:13px;margin-bottom:5px;line-height:1.5;}
+  .tag .line b{min-width:56px;flex-shrink:0;font-weight:800;}
+  .tag .msg{margin-top:14px;padding-top:12px;border-top:1.5px dashed rgba(58,42,16,.35);
+    font-size:12.5px;font-weight:700;}
+
+  .export-notice{background:#fff3d6;border:1px solid #e8c22b;border-radius:10px;
+    padding:10px 13px;font-size:12.5px;line-height:1.6;color:#6b5300;margin-bottom:16px;}
+  .export-preview{width:100%;border:1.5px solid #e0d3ba;border-radius:10px;padding:10px 12px;
+    font-family:monospace;font-size:12.5px;background:#fbf6ea;min-height:80px;resize:vertical;}
+  .export-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  .export-btn{border:1.5px solid var(--ink);background:#fff;border-radius:10px;font-weight:700;
+    padding:11px 16px;cursor:pointer;font-size:13.5px;}
+  .export-btn.primary{background:var(--teal);color:#fff;border-color:var(--teal);}
+  .export-status{margin-top:10px;font-size:13px;font-weight:700;min-height:18px;}
+  .export-status.ok{color:#1f9e5c;}
+  .export-status.err{color:#c8461f;}
+  .qr-area{display:flex;justify-content:center;margin-top:16px;}
+  .qr-area > div{padding:10px;background:#fff;border:1.5px solid var(--ink);border-radius:10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="paw">🐾</div>
+    <h1><b>보리</b>를 잃어버렸다면,<br>이 인식표로 바로 연락해 주세요</h1>
+    <p>목걸이에 달 실물 인식표 + NFC/QR로 찍으면 바로 보이는 연락처를 함께 만들어요.</p>
+  </div>
+
+  <div class="panel">
+    <h2><span class="dot"></span>보리의 정보</h2>
+    <div class="row2">
+      <div class="field"><label>이름</label><input id="petName" value="보리"></div>
+      <div class="field"><label>품종 / 색상</label><input id="petBreed" placeholder="예: 믹스견, 갈색"></div>
+    </div>
+    <div class="field"><label>특징 <span class="hint">— 찾는 데 도움이 될 외형·성격</span></label>
+      <input id="petFeature" placeholder="예: 왼쪽 귀에 흰 점, 겁이 많아요"></div>
+  </div>
+
+  <div class="panel">
+    <h2><span class="dot"></span>보호자 연락처</h2>
+    <div class="row2">
+      <div class="field"><label>보호자 이름</label><input id="ownerName" placeholder="예: 이수원"></div>
+      <div class="field"><label>연락처</label><input id="ownerPhone" placeholder="010-0000-0000"></div>
+    </div>
+    <div class="field"><label>주소 <span class="hint">(선택 — 대략적인 동네만 적어도 돼요)</span></label>
+      <input id="ownerAddr" placeholder="예: 경남 창원시 ○○동"></div>
+    <div class="field"><label>발견하신 분께 남길 메시지</label>
+      <textarea id="ownerMsg" rows="2">보리를 찾아주셔서 감사합니다. 연락 주시면 바로 데리러 갈게요!</textarea></div>
+  </div>
+
+  <button class="genbtn" id="genBtn">🐾 인식표 만들기 →</button>
+
+  <div id="tagOut"></div>
+  <div id="exportOut"></div>
+
+</div>
+
+<script>
+document.getElementById('genBtn').onclick = ()=>{
+  const name = document.getElementById('petName').value.trim() || '보리';
+  const breed = document.getElementById('petBreed').value.trim();
+  const feature = document.getElementById('petFeature').value.trim();
+  const ownerName = document.getElementById('ownerName').value.trim() || '보호자';
+  const ownerPhone = document.getElementById('ownerPhone').value.trim() || '연락처 미입력';
+  const ownerAddr = document.getElementById('ownerAddr').value.trim();
+  const ownerMsg = document.getElementById('ownerMsg').value.trim();
+
+  const tagHtml = `
+  <div class="tag-stage">
+    <div class="tag">
+      <div class="ring"></div>
+      <div class="paw-bg">🐾</div>
+      <div class="name">${name}</div>
+      <div class="sub">${breed || '반려동물 인식표'}</div>
+      ${feature ? `<div class="line"><b>특징</b><span>${feature}</span></div>` : ''}
+      <div class="line"><b>보호자</b><span>${ownerName}</span></div>
+      <div class="line"><b>연락처</b><span>${ownerPhone}</span></div>
+      ${ownerAddr ? `<div class="line"><b>주소</b><span>${ownerAddr}</span></div>` : ''}
+      <div class="msg">${ownerMsg}</div>
+    </div>
+  </div>`;
+  const tagOut = document.getElementById('tagOut');
+  tagOut.innerHTML = tagHtml;
+  tagOut.style.display = 'block';
+
+  const infoStr =
+`${name}를 찾아주셔서 감사합니다!
+품종/색상: ${breed || '-'}
+특징: ${feature || '-'}
+보호자: ${ownerName}
+연락처: ${ownerPhone}
+${ownerAddr ? '주소: '+ownerAddr : ''}
+${ownerMsg}`.trim();
+
+  renderExport(infoStr);
+  document.getElementById('exportOut').scrollIntoView({behavior:'smooth', block:'start'});
+};
+
+function renderExport(infoStr){
+  const box = document.getElementById('exportOut');
+  box.innerHTML = `
+  <div class="panel">
+    <h2><span class="dot"></span>NFC / QR로 연락처 담기</h2>
+    <div class="export-notice">
+      📱 <b>NFC 쓰기</b>는 안드로이드 Chrome + HTTPS로 열린 페이지에서만 동작해요. 로컬 파일로 열었다면
+      이 파일을 웹(예: GitHub Pages)에 올린 뒤 그 주소로 접속해서 시도해 주세요.<br>
+      🔳 <b>QR코드</b>는 조건 없이 바로 되고, 태그 인쇄물에 같이 넣어두면 아이폰 사용자도 카메라로 바로 볼 수 있어요.
+    </div>
+    <label style="font-weight:700;font-size:13.5px;display:block;margin-bottom:6px;">태그/QR에 담길 내용</label>
+    <textarea class="export-preview" id="exportText" rows="7">${infoStr}</textarea>
+    <div class="export-actions">
+      <button class="export-btn primary" id="nfcWriteBtn">📱 NFC 태그에 쓰기</button>
+      <button class="export-btn" id="nfcReadBtn">🔍 NFC 읽기 테스트</button>
+      <button class="export-btn" id="qrBtn">🔳 QR코드 생성</button>
+    </div>
+    <div class="export-status" id="exportStatus"></div>
+    <div class="qr-area" id="qrArea" style="display:none"><div id="qrcode"></div></div>
+  </div>`;
+
+  const statusEl = document.getElementById('exportStatus');
+  const setStatus = (msg, ok)=>{ statusEl.textContent = msg; statusEl.className = 'export-status ' + (ok?'ok':'err'); };
+
+  document.getElementById('nfcWriteBtn').onclick = async ()=>{
+    const text = document.getElementById('exportText').value;
+    if(!('NDEFReader' in window)){
+      setStatus('❌ 이 브라우저/기기는 Web NFC를 지원하지 않아요. 안드로이드 Chrome에서 열어주세요.', false);
+      return;
+    }
+    if(location.protocol !== 'https:' && location.hostname !== 'localhost'){
+      setStatus('❌ HTTPS 페이지가 아니에요. 이 파일을 웹에 호스팅한 뒤 그 주소로 열어주세요.', false);
+      return;
+    }
+    try{
+      setStatus('태그를 폰 뒷면에 가까이 대주세요…', true);
+      const ndef = new NDEFReader();
+      await ndef.write({records:[{recordType:"text", data:text}]});
+      setStatus('✅ 태그에 기록 완료!', true);
+    }catch(e){
+      setStatus('❌ 실패: ' + e.message, false);
+    }
+  };
+
+  document.getElementById('nfcReadBtn').onclick = async ()=>{
+    if(!('NDEFReader' in window)){
+      setStatus('❌ 이 브라우저/기기는 Web NFC를 지원하지 않아요.', false);
+      return;
+    }
+    try{
+      const ndef = new NDEFReader();
+      await ndef.scan();
+      setStatus('태그를 대주시면 읽은 내용을 보여드릴게요…', true);
+      ndef.onreading = (event)=>{
+        const record = event.message.records[0];
+        const decoder = new TextDecoder(record.encoding || 'utf-8');
+        setStatus('✅ 읽은 내용: ' + decoder.decode(record.data), true);
+      };
+    }catch(e){
+      setStatus('❌ 실패: ' + e.message, false);
+    }
+  };
+
+  document.getElementById('qrBtn').onclick = ()=>{
+    const text = document.getElementById('exportText').value;
+    const area = document.getElementById('qrArea');
+    const holder = document.getElementById('qrcode');
+    holder.innerHTML = '';
+    if(typeof QRCode === 'undefined'){
+      setStatus('❌ QR 라이브러리를 불러오지 못했어요 (인터넷 연결을 확인해주세요).', false);
+      return;
+    }
+    new QRCode(holder, {text: text, width:220, height:220, correctLevel: QRCode.CorrectLevel.M});
+    area.style.display='flex';
+  };
+}
+</script>
+</body>
+</html>
