@@ -66,6 +66,11 @@ input,textarea{display:block;width:100%;margin-top:5px;padding:12px 13px;font-si
 #url{font-size:14px;word-break:break-all;color:var(--soft)}
 #qr{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;width:max-content;max-width:100%;margin:18px auto 0}
 #qr img{display:block;max-width:100%;height:auto}
+#crop{display:block;width:240px;height:240px;margin:14px auto 0;border-radius:50%;border:6px solid #fffdf8;background:#fff3d6;box-shadow:0 4px 14px rgba(150,100,20,.25);touch-action:none;cursor:grab}
+#photoEdit p{margin:8px 0;text-align:center;color:var(--soft)}
+#photoEdit .btn{width:100%;margin-top:10px}
+#zoom{padding:0;accent-color:var(--teal)}
+.steps{margin:14px 0 0;padding-left:22px}
 .status{font-weight:700;min-height:24px;margin:10px 0 0}
 .err{color:#b3321a}.ok{color:#17734a}
 .note{background:#fff3d6;border-radius:12px;padding:12px 14px;margin:14px 0 0;font-size:15px}
@@ -112,6 +117,26 @@ input,textarea{display:block;width:100%;margin-top:5px;padding:12px 13px;font-si
     <button class="btn main" id="save">보리 태그 만들기</button>
     <p class="status err" id="formStatus" role="alert"></p>
   </form>
+
+  <section id="photoBox">
+    <h2>보리 사진</h2>
+    <p class="lead" id="photoNow">사진은 태그에 담기에는 커서, 사이트에 한 번 올려 두면 태그 화면에 나타나요.</p>
+    <button class="btn" id="pick" type="button" style="width:100%;margin-top:12px">사진 고르기</button>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div id="photoEdit" hidden>
+      <canvas id="crop" width="640" height="640" role="img" aria-label="태그에 보일 사진"></canvas>
+      <p>사진을 끌어서 얼굴을 가운데에 맞추세요.</p>
+      <label>크기<input type="range" id="zoom" min="1" max="4" step="0.01" value="1"></label>
+      <button class="btn main" id="savePhoto" type="button">bori.jpg로 저장하기</button>
+      <ol class="steps">
+        <li>위 버튼으로 사진을 폰에 저장해요.</li>
+        <li><a id="ghUpload" target="_blank" rel="noopener">깃허브 올리기 화면</a>을 크롬에서 열고, 저장한 사진을 골라 <b>Commit changes</b>를 눌러요.</li>
+        <li>파일 이름은 꼭 <b>bori.jpg</b>여야 해요. 1~2분 뒤 모든 폰에서 보여요.</li>
+      </ol>
+      <p class="note" style="text-align:left;color:inherit">올린 사진은 누구나 볼 수 있어요. 집 주소나 사람 얼굴이 나오지 않은 사진을 골라 주세요. 사진 속 위치 정보는 저장할 때 지워져요.</p>
+    </div>
+    <p class="status" id="photoStatus" role="status"></p>
+  </section>
 
   <section id="out" hidden>
     <h2>NFC 태그에 담기</h2>
@@ -228,6 +253,48 @@ function showView(d){
   const sw = document.querySelector('.swing'); sw.style.animation = 'none'; sw.offsetWidth; sw.style.animation = '';
   scrollTo(0,0);
 }
+
+/* ---------- 사진 ---------- */
+$('ghUpload').href = 'https://github.com/leesw0224/bori/upload/main';
+const crop = {img:null, x:0, y:0, z:1}, cv = $('crop'), cx = cv.getContext('2d');
+function drawCrop(){
+  const {img} = crop; if (!img) return;
+  const k = cv.width / Math.min(img.naturalWidth, img.naturalHeight) * crop.z;
+  const w = img.naturalWidth*k, h = img.naturalHeight*k;
+  // 빈 곳이 생기지 않게 막는다
+  const mx = (w-cv.width)/2, my = (h-cv.height)/2;
+  crop.x = Math.max(-mx, Math.min(mx, crop.x)); crop.y = Math.max(-my, Math.min(my, crop.y));
+  cx.fillStyle = '#fff'; cx.fillRect(0,0,cv.width,cv.height);
+  cx.drawImage(img, (cv.width-w)/2+crop.x, (cv.height-h)/2+crop.y, w, h);
+}
+const sayPhoto = (t, ok) => { $('photoStatus').textContent = t; $('photoStatus').className = 'status ' + (ok ? 'ok' : 'err'); };
+$('pick').onclick = () => $('file').click();
+$('file').onchange = () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => {
+    Object.assign(crop, {img, x:0, y:0, z:1}); $('zoom').value = 1;
+    $('photoEdit').hidden = false; $('pick').textContent = '다른 사진 고르기'; sayPhoto('', true);
+    drawCrop(); URL.revokeObjectURL(url);
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); sayPhoto('이 사진은 열 수 없어요. JPG나 PNG 사진을 골라 주세요.', false); };
+  img.src = url;
+};
+$('zoom').oninput = () => { const z = +$('zoom').value; crop.x *= z/crop.z; crop.y *= z/crop.z; crop.z = z; drawCrop(); };
+let drag = null;
+cv.onpointerdown = e => { drag = {id:e.pointerId, x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  const k = cv.width / cv.clientWidth;
+  crop.x += (e.clientX-drag.x)*k; crop.y += (e.clientY-drag.y)*k; drag.x = e.clientX; drag.y = e.clientY; drawCrop();
+};
+cv.onpointerup = cv.onpointercancel = () => { drag = null; };
+$('savePhoto').onclick = () => cv.toBlob(b => {
+  if (!b) return sayPhoto('사진을 저장하지 못했어요. 다시 해 주세요.', false);
+  const a = el('a'); a.href = URL.createObjectURL(b); a.download = PHOTO; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  sayPhoto('사진을 저장했어요. 이제 깃허브에 올려 주세요.', true);
+}, 'image/jpeg', .85);
 
 /* ---------- 만들기 화면 ---------- */
 const form = $('form');
