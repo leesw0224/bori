@@ -100,7 +100,7 @@ input,textarea{display:block;width:100%;margin-top:5px;padding:12px 13px;font-si
     <h2>보리 정보</h2>
     <div class="two">
       <label>이름<input name="name" maxlength="20"></label>
-      <label>나이<input name="age" maxlength="20" placeholder="예: 5살"></label>
+      <label>생년월일<input name="age" type="date" min="1990-01-01"><small id="ageNow" aria-live="polite"></small></label>
     </div>
     <label>품종 / 색상<input name="breed" maxlength="40" placeholder="예: 믹스견, 갈색"></label>
     <label>특징<input name="feat" maxlength="80" placeholder="예: 왼쪽 귀에 흰 점, 겁이 많아요"></label>
@@ -170,6 +170,18 @@ function unpack(code){
 }
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text) e.textContent = text; return e; };
+/* 생년월일은 'YYYYMMDD'로 담고, 나이는 볼 때마다 오늘 날짜로 계산한다.
+   예전 태그에는 '5살' 같은 글자가 들어 있으므로 그대로 보여 준다. */
+const birthOf = v => { const m = /^(\d{4})-?(\d\d)-?(\d\d)$/.exec(v || ''); return m && m.slice(1).map(Number); };
+function ageText(v){
+  const b = birthOf(v); if (!b) return v || '';
+  const t = new Date();
+  const n = (t.getFullYear()-b[0])*12 + t.getMonth()+1-b[1] - (t.getDate() < b[2] ? 1 : 0);
+  if (n < 0) return '';
+  if (n === 0) return '1개월 미만';
+  return [n >= 12 && Math.floor(n/12)+'살', n%12 && n%12+'개월'].filter(Boolean).join(' ');
+}
+const todayStr = () => { const t = new Date(); return [t.getFullYear(), String(t.getMonth()+1).padStart(2,'0'), String(t.getDate()).padStart(2,'0')].join('-'); };
 const telOf = t => t.replace(/[^\d+]/g,'');
 
 /* ---------- 태그 화면 ---------- */
@@ -179,7 +191,7 @@ function showView(d){
   $('edit').hidden = true; $('view').hidden = false;
   document.title = d.name + ' 인식표';
   $('vName').textContent = d.name;
-  $('vSub').textContent = [d.breed, d.age].filter(Boolean).join(' · ');
+  $('vSub').textContent = [d.breed, ageText(d.age)].filter(Boolean).join(' · ');
   $('vMsg').textContent = d.msg;
 
   $('vFam').replaceChildren(...d.fam.map(f => {
@@ -192,7 +204,8 @@ function showView(d){
     a.append(call, sms); c.append(a); return c;
   }));
 
-  const info = [['특징',d.feat],['주의할 점',d.care],['사는 동네',d.addr]].filter(r => r[1]);
+  const b = birthOf(d.age);
+  const info = [['생년월일', b && `${b[0]}년 ${b[1]}월 ${b[2]}일`],['특징',d.feat],['주의할 점',d.care],['사는 동네',d.addr]].filter(r => r[1]);
   $('vInfoBox').hidden = !info.length;
   $('vInfoTitle').textContent = d.name + '는 이런 아이예요';
   // 받침이 있으면 '은'
@@ -226,16 +239,23 @@ for (let i=0; i<FAM_ROWS; i++){
 }
 function showEdit(d){
   $('view').hidden = true; $('edit').hidden = false; document.title = '보리 인식표 만들기';
-  KEYS.forEach(k => form.elements[k].value = d[k] || '');
+  KEYS.forEach(k => { if (k !== 'age') form.elements[k].value = d[k] || ''; });
+  form.elements.age.value = birthOf(d.age) ? d.age.replace(/^(\d{4})-?(\d\d)-?(\d\d)$/,'$1-$2-$3') : '';
+  form.elements.age.max = todayStr(); showAge();
   for (let i=0; i<FAM_ROWS; i++){
     form.elements['who'+i].value = d.fam[i]?.who || '';
     form.elements['tel'+i].value = d.fam[i]?.tel || '';
   }
   $('out').hidden = true; scrollTo(0,0);
 }
+function showAge(){
+  const v = form.elements.age.value;
+  $('ageNow').textContent = v && v <= todayStr() ? '지금 ' + ageText(v) : '';
+}
 function readForm(){
   const d = {fam:[]};
   KEYS.forEach(k => d[k] = form.elements[k].value.trim());
+  d.age = d.age.replace(/-/g,'');
   d.name = d.name || '보리'; d.msg = d.msg || DEFAULT_MSG;
   for (let i=0; i<FAM_ROWS; i++){
     const who = form.elements['who'+i].value.trim(), tel = form.elements['tel'+i].value.trim();
@@ -246,10 +266,12 @@ function readForm(){
 
 let tagUrl = '';
 const canWrite = 'NDEFReader' in window;
-form.addEventListener('input', () => { $('out').hidden = true; });
+form.addEventListener('input', () => { $('out').hidden = true; showAge(); });
 form.onsubmit = e => {
   e.preventDefault();
   const d = readForm(), st = $('formStatus'); st.textContent = '';
+  const age = form.elements.age;
+  if (age.validity.badInput || (age.value && (age.value > todayStr() || age.value < age.min))){ st.textContent = '생년월일을 다시 확인해 주세요.'; age.focus(); return; }
   if (!d.fam.length){ st.textContent = '가족 전화번호를 하나 이상 적어 주세요.'; form.elements.tel0.focus(); return; }
   if (d.fam.some(f => telOf(f.tel).length < 7)){ st.textContent = '전화번호가 빠졌거나 너무 짧은 칸이 있어요.'; return; }
   const base = location.protocol === 'https:' ? location.origin + location.pathname : HOME;
